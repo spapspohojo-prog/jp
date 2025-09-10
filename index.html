@@ -1,0 +1,1114 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ジャグラー</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #1a1a2e, #16213e, #0f3460);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+            padding: 15px; /* Add padding for smaller screens */
+        }
+        
+        .slot-machine {
+            background: linear-gradient(145deg, #2c2c54, #40407a);
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.3);
+            text-align: center;
+            max-width: 600px; /* Adjusted max-width */
+            width: 100%;
+        }
+        
+        .title {
+            font-size: 2.2em; /* Adjusted font size */
+            font-weight: bold;
+            margin-bottom: 20px;
+            color: #ffd700;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+        }
+        
+        .reels-container {
+            background: linear-gradient(145deg, #1a1a1a, #333333);
+            border-radius: 15px;
+            padding: 15px;
+            margin: 20px 0;
+            border: 3px solid #ffd700;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.5);
+        }
+        
+        .reels {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 2px; /* さらに狭めて中央に寄せる */
+            margin-bottom: 20px;
+            justify-items: center; /* Center reels */
+        }
+        
+        .reel-column {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        
+        .reel {
+            width: 70px; /* Adjusted size for responsiveness */
+            height: 70px;
+            background: white;
+            border: 2px solid #333;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.2em; /* Adjusted font size */
+            transition: all 0.1s ease;
+            box-shadow: inset 0 0 5px rgba(0,0,0,0.2);
+            color: #333; /* Make symbols visible */
+        }
+        
+        .reel.spinning {
+           /* Removed animation for JS control */
+        }
+        
+        .reel.winning {
+            background: #ffff99;
+            box-shadow: 0 0 15px #ffd700, inset 0 0 5px #ffd700;
+            transform: scale(1.05);
+            animation: flash 0.4s 2; /* Add flash animation */
+        }
+        
+        @keyframes flash {
+            50% { background-color: white; transform: scale(1); }
+        }
+
+        .reel.is-seven {
+            color: #ff4141;
+            font-weight: bold;
+            text-shadow: 0 0 5px #ff0000;
+        }
+
+        .reel.is-bar {
+            font-size: 1.8em;
+            font-weight: bold;
+            color: #555;
+        }
+        
+        .controls {
+            display: flex;
+            flex-direction: column; /* Changed to column */
+            align-items: center; /* Center items horizontally */
+            gap: 15px;
+            margin: 20px 0;
+        }
+
+        .top-controls {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 20px;
+            width: 100%;
+        }
+        
+        .control-section {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .control-section.full-width {
+            width: 100%;
+        }
+        
+        .control-button {
+            background: linear-gradient(145deg, #e74c3c, #c0392b);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            font-size: 1em;
+            font-weight: bold;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            box-shadow: 0 3px 10px rgba(231, 76, 60, 0.4);
+            width: 100%; /* Make buttons full-width in their column */
+            max-width: 150px;
+        }
+        
+        .control-button:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(231, 76, 60, 0.6);
+        }
+        
+        .control-button:disabled {
+            background: #666;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+        
+        .control-button.bet {
+            background: linear-gradient(145deg, #27ae60, #229954);
+        }
+        
+        .control-button.stop {
+            background: linear-gradient(145deg, #f39c12, #e67e22);
+        }
+        
+        .control-button.autoplay {
+            background: linear-gradient(145deg, #8e44ad, #9b59b6);
+            margin-top: 10px;
+            max-width: 295px; /* Match width of 3 stop buttons */
+        }
+        .control-button.autoplay.active {
+            background: linear-gradient(145deg, #c0392b, #e74c3c); /* Red when active */
+        }
+
+        .stop-buttons-container {
+            display: flex;
+            gap: 5px;
+            justify-content: center;
+            width: 100%;
+        }
+
+        .stop-buttons-container .control-button.stop {
+            width: 100%;
+            max-width: 90px; /* Make buttons larger */
+            height: 50px; /* Make buttons taller */
+            font-size: 1.1em; /* Make text larger */
+            padding: 12px 5px;
+        }
+        
+        .gogo-lamp {
+            width: 100px; /* 大きくする */
+            height: 75px; /* 大きくする */
+            border-radius: 10px;
+            background: #333;
+            border: 3px solid #ffd700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: white;
+            transition: all 0.3s ease;
+            margin: 0; /* Removed margin auto */
+            font-size: 1.2em; /* 文字も大きくする */
+            flex-shrink: 0;
+        }
+        
+        .gogo-lamp.lit {
+            background: #ff0000;
+            box-shadow: 0 0 20px #ff0000, 0 0 30px #ff4d4d;
+            animation: pulse 1s infinite;
+        }
+        
+        .gogo-lamp.bonus-active {
+             animation: bonus-pulse 0.4s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.7; transform: scale(1.05); }
+        }
+
+        @keyframes bonus-pulse {
+             0%, 100% {
+                background-color: #ff0000;
+                box-shadow: 0 0 25px #ff0000, 0 0 40px #ff4d4d, 0 0 50px #ff8080 inset;
+                transform: scale(1.05);
+            }
+            50% {
+                background-color: #ff4d4d;
+                box-shadow: 0 0 35px #ff4d4d, 0 0 50px #ff8080, 0 0 60px #ff4d4d inset;
+                transform: scale(1.1);
+            }
+        }
+        
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+            gap: 15px;
+            margin: 20px 0;
+        }
+        
+        .stat {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 8px;
+            border-radius: 8px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .stat-label {
+            font-size: 0.8em;
+            opacity: 0.8;
+            margin-bottom: 3px;
+        }
+        
+        .stat-value {
+            font-size: 1.1em;
+            font-weight: bold;
+            color: #ffd700;
+        }
+        
+        .coin-display-area {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .charge-button {
+            background: linear-gradient(145deg, #3498db, #2980b9);
+            color: white;
+            border: none;
+            border-radius: 5px;
+            padding: 2px 8px;
+            font-size: 0.8em;
+            cursor: pointer;
+            margin-left: 10px;
+            transition: background 0.3s;
+        }
+        .charge-button:hover { background: linear-gradient(145deg, #5dade2, #3498db); }
+        .charge-button:disabled { background: #666; cursor: not-allowed; }
+
+        .stat-button {
+            background: linear-gradient(145deg, #8e44ad, #9b59b6);
+            color: white;
+            border: none;
+            width: 100%;
+            height: 100%;
+            border-radius: 8px;
+            font-size: 0.9em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+        .stat-button:hover { background: linear-gradient(145deg, #9b59b6, #8e44ad); }
+
+        .message {
+            min-height: 30px;
+            font-size: 1.1em;
+            font-weight: bold;
+            margin: 15px 0;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .message.win { color: #2ecc71; text-shadow: 0 0 10px #2ecc71; }
+        .message.bonus { color: #e74c3c; text-shadow: 0 0 20px #e74c3c; font-size: 1.5em; animation: bounce 0.5s ease; }
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+        
+        .settings-panel, .payouts { background: rgba(255, 255, 255, 0.1); border-radius: 10px; padding: 15px; margin-top: 20px; backdrop-filter: blur(10px); }
+        .setting-selector { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+        .setting-buttons { display: flex; gap: 5px; }
+        .setting-btn { width: 35px; height: 35px; border: 2px solid #ffd700; background: rgba(255, 255, 255, 0.1); color: white; border-radius: 6px; cursor: pointer; font-weight: bold; transition: all 0.3s ease; font-size: 0.9em; }
+        .setting-btn.active { background: #ffd700; color: #333; transform: scale(1.1); }
+        .probability-table { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 8px; font-size: 0.75em; margin-top: 10px; }
+        .prob-header { font-weight: bold; color: #ffd700; text-align: center; padding: 4px; background: rgba(255, 215, 0, 0.2); border-radius: 4px; }
+        .prob-value { text-align: center; padding: 3px; background: rgba(255, 255, 255, 0.05); border-radius: 3px; }
+        .payouts h3 { color: #ffd700; margin-bottom: 10px; }
+        .payout-line { display: flex; justify-content: space-between; margin: 4px 0; }
+        
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0, 0, 0, 0.7); display: none; justify-content: center; align-items: center; z-index: 1000; }
+        .charge-modal, .history-modal { background: linear-gradient(145deg, #2c2c54, #40407a); padding: 30px; border-radius: 15px; border: 2px solid #ffd700; text-align: center; width: 90%; max-width: 400px; }
+        .charge-modal h2 { color: #ffd700; margin-bottom: 15px; }
+        .charge-modal p { margin-bottom: 10px; }
+        .charge-options { display: flex; flex-direction: column; gap: 15px; margin-bottom: 25px; }
+        .charge-option, .autoplay-option { background: linear-gradient(145deg, #27ae60, #229954); color: white; border: none; padding: 15px; font-size: 1.1em; font-weight: bold; border-radius: 10px; cursor: pointer; transition: all 0.3s ease; }
+        .charge-option:hover, .autoplay-option:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(39, 174, 96, 0.4); }
+        .payment-methods { display: flex; justify-content: center; gap: 10px; margin-bottom: 25px; }
+        .payment-method { width: 120px; height: 40px; border: 2px solid #ffd700; background: rgba(255, 255, 255, 0.1); color: white; border-radius: 6px; cursor: pointer; font-weight: bold; transition: all 0.3s ease; font-size: 0.9em; }
+        .payment-method.active { background: #ffd700; color: #333; transform: scale(1.05); }
+        .close-button { background: linear-gradient(145deg, #e74c3c, #c0392b); color: white; border: none; padding: 10px 20px; font-size: 1em; border-radius: 8px; cursor: pointer; }
+        .autoplay-options { display: flex; flex-direction: column; gap: 15px; margin-bottom: 25px; }
+
+        .history-modal { max-width: 500px; max-height: 80vh; overflow-y: auto; }
+        .history-modal h2 { color: #ffd700; margin-bottom: 15px; }
+        #historyContent { text-align: left; font-size: 0.9em; }
+        .history-table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+        .history-table th, .history-table td { padding: 8px; border-bottom: 1px solid rgba(255, 255, 255, 0.2); text-align: center;}
+        .history-table th { color: #ffd700; }
+        .summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 15px; }
+        .summary-grid strong { color: #ffd700; }
+    </style>
+</head>
+<body>
+    <div class="slot-machine">
+        <div class="title">🎰 本格ジャグラー 🎰</div>
+        
+        <div class="reels-container">
+            <div class="reels" id="reelsGrid"></div>
+            <div class="controls">
+                <div class="top-controls">
+                    <div class="gogo-lamp" id="gogoLamp">GOGO</div>
+                    <div class="control-section">
+                        <button class="control-button bet" id="betBtn">ベット (3枚)</button>
+                        <div style="font-size: 0.8em;">ベット枚数: <span id="betCount">0</span></div>
+                    </div>
+                    <div class="control-section">
+                        <button class="control-button" id="startBtn" disabled>スタート</button>
+                        <div style="font-size: 0.8em;">Space</div>
+                    </div>
+                </div>
+                <div class="control-section full-width">
+                    <div class="stop-buttons-container">
+                        <button class="control-button stop" id="stop1" disabled>左</button>
+                        <button class="control-button stop" id="stop2" disabled>中</button>
+                        <button class="control-button stop" id="stop3" disabled>右</button>
+                    </div>
+                    <button id="autoplayBtn" class="control-button autoplay">オートプレイ</button>
+                </div>
+            </div>
+        </div>
+        
+        <div class="stats">
+            <div class="stat">
+                <div class="stat-label">コイン</div>
+                <div class="coin-display-area">
+                    <div class="stat-value" id="coins">1000</div>
+                    <button id="chargeBtn" class="charge-button">追加</button>
+                </div>
+            </div>
+            <div class="stat">
+                <div class="stat-label">総回転数</div>
+                <div class="stat-value" id="totalSpins">0</div>
+            </div>
+            <div class="stat">
+                <div class="stat-label">ボーナス回数</div>
+                <div class="stat-value" id="bonusCount">0</div>
+            </div>
+            <div class="stat">
+                <div class="stat-label">ボーナス中</div>
+                <div class="stat-value" id="bonusRemain">0</div>
+            </div>
+            <div class="stat">
+                <div class="stat-label">出玉率</div>
+                <div class="stat-value" id="payoutRate">---%</div>
+            </div>
+             <div class="stat">
+                <button id="historyBtn" class="stat-button">プレイ履歴</button>
+            </div>
+        </div>
+        
+        <div class="message" id="message">ベットボタンを押してゲーム開始！</div>
+        
+        <div class="settings-panel">
+            <div class="setting-selector">
+                <h3 style="color: #ffd700; margin: 0;">設定選択</h3>
+                <div class="setting-buttons">
+                    <button class="setting-btn active" data-setting="1">1</button>
+                    <button class="setting-btn" data-setting="2">2</button>
+                    <button class="setting-btn" data-setting="3">3</button>
+                    <button class="setting-btn" data-setting="4">4</button>
+                    <button class="setting-btn" data-setting="5">5</button>
+                    <button class="setting-btn" data-setting="6">6</button>
+                </div>
+            </div>
+            
+            <div class="probability-table">
+                <div class="prob-header">BIG</div>
+                <div class="prob-header">REG</div>
+                <div class="prob-header">合算</div>
+                <div class="prob-header">機械割</div>
+                <div class="prob-value" id="bigProb">1/273.1</div>
+                <div class="prob-value" id="regProb">1/409.6</div>
+                <div class="prob-value" id="totalProb">1/163.8</div>
+                <div class="prob-value" id="payoutPercent">97.0%</div>
+            </div>
+        </div>
+        
+        <div class="payouts">
+            <h3>配当表（5ライン有効）</h3>
+            <div class="payout-line">
+                <span>🍇🍇🍇 (ブドウ)</span>
+                <span>8枚</span>
+            </div>
+            <div class="payout-line">
+                <span>🔔🔔🔔 (ベル)</span>
+                <span>14枚</span>
+            </div>
+            <div class="payout-line">
+                <span>🍒🍒🍒 (チェリー)</span>
+                <span>3枚</span>
+            </div>
+            <div class="payout-line">
+                <span>🤡🤡🤡 (ピエロ)</span>
+                <span>10枚</span>
+            </div>
+            <div class="payout-line">
+                <span>🦏🦏🦏 (サイ)</span>
+                <span>リプレイ</span>
+            </div>
+            <div class="payout-line">
+                <span>777 or BARBARBAR (BIG)</span>
+                <span>252枚</span>
+            </div>
+            <div class="payout-line">
+                <span>77BAR (REG)</span>
+                <span>96枚</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modals -->
+    <div id="chargeModalOverlay" class="modal-overlay">
+        <div class="charge-modal">
+            <h2>コインを追加します</h2>
+            <p>ご希望のパッケージを選択してください</p>
+            <div class="charge-options">
+                <button class="charge-option" data-amount="46">46枚 (¥1000)</button>
+                <button class="charge-option" data-amount="230">230枚 (¥5000)</button>
+                <button class="charge-option" data-amount="460">460枚 (¥10000)</button>
+            </div>
+            <p>支払方法を選択してください</p>
+            <div class="payment-methods">
+                 <button class="payment-method active" data-method="PayPay">PayPay</button>
+                 <button class="payment-method" data-method="クレジットカード">クレジットカード</button>
+            </div>
+            <button id="closeModalBtn" class="close-button">閉じる</button>
+        </div>
+    </div>
+    <div id="autoplayModalOverlay" class="modal-overlay">
+        <div class="charge-modal">
+            <h2>オートプレイ設定</h2>
+            <p>回転数を選択してください</p>
+            <div class="autoplay-options">
+                <button class="autoplay-option" data-spins="50">50回転</button>
+                <button class="autoplay-option" data-spins="100">100回転</button>
+                <button class="autoplay-option" data-spins="bonus">ボーナスまで</button>
+            </div>
+            <button id="closeAutoplayModalBtn" class="close-button">キャンセル</button>
+        </div>
+    </div>
+    <div id="historyModalOverlay" class="modal-overlay">
+        <div class="history-modal">
+            <h2>プレイ履歴</h2>
+            <div id="historyContent"></div>
+            <button id="closeHistoryModalBtn" class="close-button">閉じる</button>
+        </div>
+    </div>
+
+    <script>
+    class JugglerSlot {
+        constructor() {
+            // Game State
+            this.symbols = ['🍇', '🔔', '🍒', '🦏', '7', 'BAR', '🤡'];
+            this.coins = 1000;
+            this.betAmount = 0;
+            this.gameState = 'WAITING';
+            this.isSpinning = false;
+            this.stoppedReels = [false, false, false];
+            this.currentResult = null;
+            this.currentSetting = 1;
+            
+            // Stats & History
+            this.totalSpins = 0;
+            this.totalIn = 0;
+            this.totalOut = 0;
+            this.bonusCount = 0;
+            this.bonusHistory = [];
+            this.smallRoleCounts = { '🍇': 0, '🔔': 0, '🍒': 0, '🤡': 0, '🦏': 0 };
+
+            // Bonus & Announcement
+            this.bonusMode = false;
+            this.bonusRemaining = 0;
+            this.gogoMode = false;
+            this.gamesSinceBonusEnd = 0;
+            this.lastBonusEndSpin = 0;
+            this.pendingBonus = null;
+            this.announcementType = null;
+            
+            // Autoplay
+            this.isAutoplaying = false;
+            this.autoplaySpinsRemaining = 0;
+            this.autoplayStopOnBonus = false;
+
+            // Audio
+            this.audioInitialized = false;
+            this.synth = null;
+            this.musicSequence = null;
+            this.renchanMusic = null;
+            this.gRenMusic = null;
+
+            // Charge
+            this.selectedPaymentMethod = 'PayPay';
+
+            this.settingData = {
+                1: { big: 273.1, reg: 409.6, payout: 97.0 },
+                2: { big: 270.8, reg: 385.5, payout: 98.0 },
+                3: { big: 266.4, reg: 336.1, payout: 99.9 },
+                4: { big: 254.0, reg: 290.0, payout: 102.8 },
+                5: { big: 240.1, reg: 268.6, payout: 105.3 },
+                6: { big: 229.1, reg: 229.1, payout: 109.4 }
+            };
+
+            this.reels = [];
+            this.initElements();
+            this.createReels();
+            this.setupEventListeners();
+            this.updateDisplay();
+            this.updateProbabilityDisplay();
+        }
+
+        initAudio() {
+            if (typeof Tone === 'undefined') return;
+            try {
+                this.synth = new Tone.Synth().toDestination();
+                const melody = ["C5", "E5", "G5", "C6", "G5", "E5"];
+                this.musicSequence = new Tone.Sequence((time, note) => this.synth.triggerAttackRelease(note, "8n", time), melody, "8n");
+                
+                const renchanMelody = ["G5", "A5", "C6", "D6", "C6", "A5"];
+                this.renchanMusic = new Tone.Sequence((time, note) => this.synth.triggerAttackRelease(note, "8n", time), renchanMelody, "8n");
+
+                const gRenMelody = ["C6", "C6", "G5", "G5", "A5", "A5", "G5"];
+                this.gRenMusic = new Tone.Sequence((time, note) => this.synth.triggerAttackRelease(note, "4n", time), gRenMelody, "4n");
+
+                Tone.Transport.bpm.value = 180;
+            } catch (e) { console.error("Audio could not be initialized.", e); }
+        }
+
+        initElements() {
+            this.gogoLamp = document.getElementById('gogoLamp');
+            this.betBtn = document.getElementById('betBtn');
+            this.startBtn = document.getElementById('startBtn');
+            this.stop1 = document.getElementById('stop1');
+            this.stop2 = document.getElementById('stop2');
+            this.stop3 = document.getElementById('stop3');
+            this.message = document.getElementById('message');
+            this.coinsDisplay = document.getElementById('coins');
+            this.betCountDisplay = document.getElementById('betCount');
+            this.totalSpinsDisplay = document.getElementById('totalSpins');
+            this.bonusCountDisplay = document.getElementById('bonusCount');
+            this.bonusRemainDisplay = document.getElementById('bonusRemain');
+            this.payoutRateDisplay = document.getElementById('payoutRate');
+            this.probBigDisplay = document.getElementById('bigProb');
+            this.probRegDisplay = document.getElementById('regProb');
+            this.probTotalDisplay = document.getElementById('totalProb');
+            this.payoutPercentDisplay = document.getElementById('payoutPercent');
+            
+            this.chargeBtn = document.getElementById('chargeBtn');
+            this.chargeModalOverlay = document.getElementById('chargeModalOverlay');
+            this.closeModalBtn = document.getElementById('closeModalBtn');
+            this.chargeOptions = document.querySelectorAll('.charge-option');
+            this.paymentMethodButtons = document.querySelectorAll('.payment-method');
+
+            this.autoplayBtn = document.getElementById('autoplayBtn');
+            this.autoplayModalOverlay = document.getElementById('autoplayModalOverlay');
+            this.closeAutoplayModalBtn = document.getElementById('closeAutoplayModalBtn');
+            this.autoplayOptions = document.querySelectorAll('.autoplay-option');
+            
+            this.historyBtn = document.getElementById('historyBtn');
+            this.historyModalOverlay = document.getElementById('historyModalOverlay');
+            this.historyContent = document.getElementById('historyContent');
+            this.closeHistoryModalBtn = document.getElementById('closeHistoryModalBtn');
+        }
+
+        createReels() {
+            const reelsGrid = document.getElementById('reelsGrid');
+            reelsGrid.innerHTML = '';
+            this.reels = [];
+            for (let col = 0; col < 3; col++) {
+                this.reels[col] = [];
+                const reelColumn = document.createElement('div');
+                reelColumn.className = 'reel-column';
+                for (let row = 0; row < 3; row++) {
+                    const reel = document.createElement('div');
+                    reel.className = 'reel';
+                    this.setReelSymbol(reel, this.getRandomSymbol());
+                    this.reels[col][row] = reel;
+                    reelColumn.appendChild(reel);
+                }
+                reelsGrid.appendChild(reelColumn);
+            }
+        }
+
+        setupEventListeners() {
+            this.betBtn.addEventListener('click', () => this.bet());
+            this.startBtn.addEventListener('click', () => this.start());
+            this.stop1.addEventListener('click', () => this.stopReel(0));
+            this.stop2.addEventListener('click', () => this.stopReel(1));
+            this.stop3.addEventListener('click', () => this.stopReel(2));
+
+            document.querySelectorAll('.setting-btn').forEach(btn => btn.addEventListener('click', (e) => this.changeSetting(e)));
+            document.addEventListener('keydown', (e) => { if (e.code === 'Space') { e.preventDefault(); this.handleSpaceKey(); } });
+
+            this.chargeBtn.addEventListener('click', () => this.toggleChargeModal(true));
+            this.closeModalBtn.addEventListener('click', () => this.toggleChargeModal(false));
+            this.chargeOptions.forEach(btn => btn.addEventListener('click', (e) => this.addCoins(parseInt(e.target.dataset.amount, 10))));
+            this.paymentMethodButtons.forEach(btn => btn.addEventListener('click', (e) => this.selectPaymentMethod(e.target)));
+
+            this.autoplayBtn.addEventListener('click', () => this.toggleAutoplayModal());
+            this.closeAutoplayModalBtn.addEventListener('click', () => this.toggleAutoplayModal());
+            this.autoplayOptions.forEach(btn => btn.addEventListener('click', () => this.startAutoplay(btn.dataset.spins)));
+
+            this.historyBtn.addEventListener('click', () => this.toggleHistoryModal(true));
+            this.closeHistoryModalBtn.addEventListener('click', () => this.toggleHistoryModal(false));
+        }
+
+        toggleChargeModal(show) { this.chargeModalOverlay.style.display = show ? 'flex' : 'none'; }
+        toggleAutoplayModal() {
+            if (this.isAutoplaying) { this.stopAutoplay(); return; }
+            this.autoplayModalOverlay.style.display = this.autoplayModalOverlay.style.display === 'flex' ? 'none' : 'flex';
+        }
+        toggleHistoryModal(show) {
+            if (show) this.renderHistory();
+            this.historyModalOverlay.style.display = show ? 'flex' : 'none';
+        }
+
+        selectPaymentMethod(selectedButton) {
+            this.paymentMethodButtons.forEach(btn => btn.classList.remove('active'));
+            selectedButton.classList.add('active');
+            this.selectedPaymentMethod = selectedButton.dataset.method;
+        }
+
+        changeSetting(e) {
+            if (this.gameState !== 'WAITING') return;
+            document.querySelectorAll('.setting-btn').forEach(b => b.classList.remove('active'));
+            e.target.classList.add('active');
+            this.currentSetting = parseInt(e.target.dataset.setting, 10);
+            this.updateProbabilityDisplay();
+        }
+
+        addCoins(amount) {
+            this.coins += amount;
+            this.updateDisplay();
+            this.toggleChargeModal(false);
+            this.showMessage(`${this.selectedPaymentMethod}で${amount}枚のコインを追加しました！`, 'win');
+            if (this.coins >= 3 && this.gameState === 'WAITING') {
+                this.betBtn.disabled = false;
+            }
+        }
+        
+        startAutoplay(spins) {
+            this.isAutoplaying = true;
+            this.autoplayStopOnBonus = (spins === 'bonus');
+            this.autoplaySpinsRemaining = this.autoplayStopOnBonus ? 9999 : parseInt(spins, 10);
+            this.autoplayBtn.textContent = `オート停止 (${this.autoplayStopOnBonus ? 'ボーナスまで' : this.autoplaySpinsRemaining})`;
+            this.autoplayBtn.classList.add('active');
+            this.toggleAutoplayModal();
+            this.runAutoplay();
+        }
+
+        stopAutoplay() {
+            this.isAutoplaying = false;
+            this.autoplayBtn.textContent = 'オートプレイ';
+            this.autoplayBtn.classList.remove('active');
+        }
+        
+        runAutoplay() {
+            if (!this.isAutoplaying || this.autoplaySpinsRemaining <= 0) {
+                this.stopAutoplay();
+                return;
+            }
+            if (this.gameState === 'WAITING' && this.coins >= 3) {
+                this.bet();
+                setTimeout(() => this.start(), 200);
+                setTimeout(() => this.stopReel(0), 700);
+                setTimeout(() => this.stopReel(1), 900);
+                setTimeout(() => this.stopReel(2), 1100);
+            } else if (this.coins < 3) {
+                this.showMessage('コイン不足でオート停止');
+                this.stopAutoplay();
+            }
+        }
+
+        renderHistory() {
+             let bonusHtml = `<h4>ボーナス履歴</h4><table class="history-table"><tr><th>#</th><th>G数</th><th>種別</th><th>連荘</th></tr>`;
+             this.bonusHistory.forEach((item, index) => {
+                 bonusHtml += `<tr><td>${index + 1}</td><td>${item.spin}G</td><td>${item.type}</td><td>${item.renchan}</td></tr>`;
+             });
+             bonusHtml += `</table>`;
+
+             let summaryHtml = `<h4>小役カウンター (総回転: ${this.totalSpins}G)</h4><div class="summary-grid">`;
+             for (const [key, value] of Object.entries(this.smallRoleCounts)) {
+                 const rate = value > 0 ? (this.totalSpins / value).toFixed(1) : '---';
+                 summaryHtml += `<div><strong>${key}:</strong> ${value}回 (1/${rate})</div>`;
+             }
+             summaryHtml += `</div>`;
+             this.historyContent.innerHTML = bonusHtml + summaryHtml;
+        }
+
+        updateHistory(type) {
+            const gamesSince = this.totalSpins - this.lastBonusEndSpin;
+            let renchan = '-';
+            if (this.lastBonusEndSpin > 0) {
+                if (gamesSince === 1) renchan = '1G連!';
+                else if (gamesSince <= 100) renchan = `${gamesSince}G`;
+            }
+            this.bonusHistory.push({ spin: this.totalSpins, type: type, renchan: renchan });
+        }
+        
+        updateSmallRoleCount(type) {
+            const symbolMap = { 'GRAPE': '🍇', 'BELL': '🔔', 'CHERRY': '🍒', 'CLOWN': '🤡', 'REPLAY': '🦏'};
+            if(symbolMap[type]) {
+                this.smallRoleCounts[symbolMap[type]]++;
+            }
+        }
+
+        async bet() {
+            if (this.gameState !== 'WAITING' || this.coins < 3) {
+                if (this.coins < 3) this.showMessage('コインが足りません！');
+                return;
+            }
+            if (!this.audioInitialized) {
+                this.initAudio();
+                if (this.synth && typeof Tone !== 'undefined' && Tone.context.state !== 'running') { try { await Tone.start(); } catch(e) { this.synth = null; } }
+                this.audioInitialized = true;
+            }
+
+            if (this.pendingBonus && this.announcementType === 'next_bet') {
+                 this.activateGogoMode();
+            }
+            
+            this.coins -= 3;
+            this.totalIn += 3;
+            this.betAmount = 3;
+            this.gameState = 'BETTING';
+            this.startBtn.disabled = false;
+            this.betBtn.disabled = true;
+            this.chargeBtn.disabled = true;
+            this.spaceKeyStep = 1;
+            this.showMessage('スタートボタンを押してください');
+            this.updateDisplay();
+        }
+
+        start() {
+            if (this.gameState !== 'BETTING') return;
+            this.gameState = 'SPINNING';
+            this.isSpinning = true;
+            this.stoppedReels = [false, false, false];
+            this.totalSpins++;
+            if (!this.bonusMode) this.gamesSinceBonusEnd++;
+            this.spaceKeyStep = 2;
+            this.currentResult = this.lottery();
+            
+            if (this.pendingBonus && this.announcementType === 'saki') {
+                this.activateGogoMode();
+            }
+
+            this.startBtn.disabled = true;
+            this.stop1.disabled = false;
+            this.stop2.disabled = false;
+            this.stop3.disabled = false;
+
+            this.spinInterval = setInterval(() => {
+                for (let col = 0; col < 3; col++) {
+                    if (!this.stoppedReels[col]) {
+                        for (let row = 0; row < 3; row++) {
+                            this.setReelSymbol(this.reels[col][row], this.getRandomSymbol());
+                        }
+                    }
+                }
+            }, 80);
+
+            this.showMessage('リールを停止してください');
+            this.updateDisplay();
+        }
+
+        lottery() {
+            if (this.bonusMode) return { type: 'GRAPE', payout: 8, symbols: this.generateWinningSymbols('🍇') };
+            
+            const setting = this.settingData[this.currentSetting];
+            const random = Math.random();
+            let cumulative = 0;
+
+            cumulative += 1 / setting.big;
+            if (random < cumulative) {
+                this.pendingBonus = { type: 'BIG', payout: 252, symbols: this.generateWinningSymbols(Math.random() < 0.5 ? '7' : 'BAR') };
+                this.setAnnouncementType();
+                return this.announcementType === 'saki' ? this.pendingBonus : { type: 'LOSE', payout: 0, symbols: this.generateLosingSymbols() };
+            }
+            
+            cumulative += 1 / setting.reg;
+            if (random < cumulative) {
+                this.pendingBonus = { type: 'REG', payout: 96, symbols: this.generateRegSymbols() };
+                this.setAnnouncementType();
+                return this.announcementType === 'saki' ? this.pendingBonus : { type: 'LOSE', payout: 0, symbols: this.generateLosingSymbols() };
+            }
+            
+            const smallRoleRandom = Math.random();
+            const pReplay = 1 / 7.3, pGrape = 1 / 6.4, pBell = 1 / 12, pClown = 1 / 12, pCherry = 1 / 30;
+            if (smallRoleRandom < pReplay) return { type: 'REPLAY', payout: 0, symbols: this.generateWinningSymbols('🦏') };
+            if (smallRoleRandom < pReplay + pGrape) return { type: 'GRAPE', payout: 8, symbols: this.generateWinningSymbols('🍇') };
+            if (smallRoleRandom < pReplay + pGrape + pBell) return { type: 'BELL', payout: 14, symbols: this.generateWinningSymbols('🔔') };
+            if (smallRoleRandom < pReplay + pGrape + pBell + pClown) return { type: 'CLOWN', payout: 10, symbols: this.generateWinningSymbols('🤡') };
+            if (smallRoleRandom < pReplay + pGrape + pBell + pClown + pCherry) return { type: 'CHERRY', payout: 3, symbols: this.generateWinningSymbols('🍒') };
+            
+            return { type: 'LOSE', payout: 0, symbols: this.generateLosingSymbols() };
+        }
+        
+        setAnnouncementType() {
+             const rand = Math.random();
+             if (rand < 0.5) this.announcementType = 'saki';      // 50%
+             else if (rand < 0.9) this.announcementType = 'ato';  // 40%
+             else this.announcementType = 'next_bet';             // 10%
+        }
+
+        stopReel(reelIndex) {
+            if (this.stoppedReels[reelIndex] || !this.isSpinning) return;
+            this.stoppedReels[reelIndex] = true;
+            this.spaceKeyStep++;
+            for (let row = 0; row < 3; row++) {
+                const resultToShow = this.pendingBonus || this.currentResult;
+                this.setReelSymbol(this.reels[reelIndex][row], resultToShow.symbols[reelIndex][row]);
+            }
+            document.getElementById(`stop${reelIndex + 1}`).disabled = true;
+            if (this.stoppedReels.every(stopped => stopped)) {
+                clearInterval(this.spinInterval);
+                this.allReelsStopped();
+            }
+        }
+
+        allReelsStopped() {
+            this.isSpinning = false;
+            
+            if (this.pendingBonus && this.announcementType === 'ato') {
+                this.activateGogoMode();
+            }
+
+            setTimeout(() => {
+                this.processResult(this.pendingBonus || this.currentResult);
+                this.pendingBonus = null;
+            }, 500);
+        }
+        
+        processResult(result) {
+            let payout = result.payout;
+            let msg = '', msgType = '';
+
+            if (result.type === 'BIG' || result.type === 'REG') {
+                this.bonusMode = true;
+                this.bonusRemaining = payout;
+                this.bonusCount++;
+                msg = `🎉 ${result.type} BONUS!! +${payout}枚 🎉`;
+                msgType = 'bonus';
+                this.updateHistory(result.type);
+                this.activateBonusEffects();
+                if (this.autoplayStopOnBonus) this.stopAutoplay();
+            } else if (payout > 0 || result.type === 'REPLAY') {
+                this.updateSmallRoleCount(result.type);
+                if (result.type === 'REPLAY') {
+                    this.coins += 3;
+                    this.totalIn -= 3;
+                    msg = 'リプレイ！もう一度！';
+                } else {
+                    msg = `${result.type}揃い！ +${payout}枚`;
+                }
+                msgType = 'win';
+            } else {
+                msg = 'ハズレ...';
+            }
+
+            if (payout > 0) {
+                 this.coins += payout;
+                 this.totalOut += payout;
+            }
+
+            if (result.type !== 'LOSE') this.highlightWinningLine(result.type);
+            
+            this.showMessage(msg, msgType);
+            
+            if (this.bonusMode && result.type !== 'BIG' && result.type !== 'REG') {
+                 this.bonusRemaining -= payout > 0 ? payout : 3;
+                 if (this.bonusRemaining <= 0) {
+                     this.bonusRemaining = 0;
+                     setTimeout(() => {
+                        this.bonusMode = false;
+                        this.deactivateBonusEffects();
+                        this.showMessage('ボーナス終了！', 'win');
+                     }, 1500);
+                 }
+            }
+
+            setTimeout(() => {
+                this.resetUI();
+                if (this.isAutoplaying) {
+                    this.autoplaySpinsRemaining--;
+                    this.autoplayBtn.textContent = `オート停止 (${this.autoplayStopOnBonus ? 'ボーナスまで' : this.autoplaySpinsRemaining})`;
+                    this.runAutoplay();
+                }
+            }, result.type !== 'LOSE' ? 2000 : 500);
+        }
+
+        highlightWinningLine(type) {
+             const lines = [
+                [[0, 0], [1, 0], [2, 0]], [[0, 1], [1, 1], [2, 1]], [[0, 2], [1, 2], [2, 2]],
+                [[0, 0], [1, 1], [2, 2]], [[0, 2], [1, 1], [2, 0]]
+            ];
+            for (const line of lines) {
+                const symbolsOnLine = line.map(([col, row]) => this.reels[col][row].textContent);
+                if (this.isWinningLine(symbolsOnLine, type)) {
+                    line.forEach(([col, row]) => {
+                        this.reels[col][row].classList.add('winning');
+                    });
+                }
+            }
+        }
+
+        isWinningLine(symbols, type) {
+            const s = symbols.filter(sym => sym !== '🤡' || type === 'CLOWN');
+            if(s.length < 3) return false;
+            
+            const [s1, s2, s3] = s;
+            if (s1 === s2 && s2 === s3) return true;
+            
+            const sevens = s.filter(sym => sym === '7').length;
+            const bars = s.filter(sym => sym === 'BAR').length;
+            if (sevens === 2 && bars === 1) return true;
+            
+            return false;
+        }
+
+        resetUI() {
+            this.gameState = 'WAITING';
+            this.betBtn.disabled = this.coins < 3;
+            this.startBtn.disabled = true;
+            this.stop1.disabled = true; this.stop2.disabled = true; this.stop3.disabled = true;
+            this.chargeBtn.disabled = false;
+            this.spaceKeyStep = 0;
+            this.betAmount = 0;
+            document.querySelectorAll('.reel.winning').forEach(r => r.classList.remove('winning'));
+            this.updateDisplay();
+
+            if (this.currentResult && this.currentResult.type === 'REPLAY' && !this.isAutoplaying) {
+                setTimeout(() => this.bet(), 500);
+            }
+        }
+        
+        activateGogoMode() {
+            this.gogoMode = true;
+            this.gogoLamp.classList.add('lit');
+        }
+
+        activateBonusEffects() {
+            this.gogoLamp.classList.add('bonus-active');
+            if (!this.synth) return;
+
+            const gamesSince = this.totalSpins - this.lastBonusEndSpin;
+            let musicToPlay = this.musicSequence;
+            if (this.lastBonusEndSpin > 0) {
+                if (gamesSince === 1) musicToPlay = this.gRenMusic;
+                else if (gamesSince <= 100) musicToPlay = this.renchanMusic;
+            }
+            
+            if (Tone.Transport.state !== 'started' && musicToPlay) {
+                musicToPlay.start(0);
+                Tone.Transport.start();
+            }
+        }
+        
+        deactivateBonusEffects() {
+            this.gogoLamp.classList.remove('bonus-active');
+            this.lastBonusEndSpin = this.totalSpins;
+            this.gamesSinceBonusEnd = 0;
+            if (this.synth && Tone.Transport.state === 'started') {
+                Tone.Transport.stop();
+                Tone.Transport.cancel();
+            }
+            if(!this.bonusMode) {
+                this.gogoMode = false;
+                this.gogoLamp.classList.remove('lit');
+            }
+        }
+        
+        showMessage(text, type = '') {
+            this.message.textContent = text;
+            this.message.className = 'message';
+            if (type) this.message.classList.add(type);
+        }
+
+        updateDisplay() {
+            this.coinsDisplay.textContent = this.coins;
+            this.betCountDisplay.textContent = this.betAmount;
+            this.totalSpinsDisplay.textContent = this.totalSpins;
+            this.bonusCountDisplay.textContent = this.bonusCount;
+            this.bonusRemainDisplay.textContent = this.bonusRemaining > 0 ? this.bonusRemaining : 0;
+            if (this.totalIn > 0) {
+                const rate = (this.totalOut / this.totalIn) * 100;
+                this.payoutRateDisplay.textContent = `${rate.toFixed(1)}%`;
+            } else {
+                this.payoutRateDisplay.textContent = '---%';
+            }
+        }
+        
+        updateProbabilityDisplay() {
+            const setting = this.settingData[this.currentSetting];
+            const totalProb = 1 / ((1 / setting.big) + (1 / setting.reg));
+            this.probBigDisplay.textContent = `1/${setting.big.toFixed(1)}`;
+            this.probRegDisplay.textContent = `1/${setting.reg.toFixed(1)}`;
+            this.probTotalDisplay.textContent = `1/${totalProb.toFixed(1)}`;
+            this.payoutPercentDisplay.textContent = `${setting.payout.toFixed(1)}%`;
+        }
+        
+        setReelSymbol(reel, symbol) {
+            reel.textContent = symbol;
+            reel.classList.toggle('is-seven', symbol === '7');
+            reel.classList.toggle('is-bar', symbol === 'BAR');
+        }
+
+        handleSpaceKey() {
+            if (this.spaceKeyStep === 0 && !this.betBtn.disabled) {
+                this.bet();
+            } else if (this.spaceKeyStep === 1 && !this.startBtn.disabled) {
+                this.start();
+            } else if (this.spaceKeyStep >= 2 && this.spaceKeyStep <= 4) {
+                const reelIndexToStop = [0, 1, 2].find(i => !this.stoppedReels[i]);
+                if (reelIndexToStop !== undefined) {
+                    this.stopReel(reelIndexToStop);
+                }
+            }
+        }
+
+        generateWinningSymbols(symbol) {
+            const symbols = Array.from({ length: 3 }, () => Array.from({ length: 3 }, () => this.getRandomSymbol(['🍇', '🔔', '🤡'])));
+            const lines = [
+                [[0, 0], [1, 0], [2, 0]], [[0, 1], [1, 1], [2, 1]], [[0, 2], [1, 2], [2, 2]],
+                [[0, 0], [1, 1], [2, 2]], [[0, 2], [1, 1], [2, 0]]
+            ];
+            const line = lines[Math.floor(Math.random() * lines.length)];
+            line.forEach(([col, row]) => { symbols[col][row] = symbol; });
+            return symbols;
+        }
+
+        generateRegSymbols() {
+            const symbols = this.generateWinningSymbols('7');
+            const flatSymbols = symbols.flat();
+            const sevenIndices = [];
+            flatSymbols.forEach((s, i) => { if(s === '7') sevenIndices.push(i) });
+            
+            if(sevenIndices.length > 0) {
+                const indexToChange = sevenIndices[Math.floor(Math.random() * sevenIndices.length)];
+                const col = Math.floor(indexToChange / 3);
+                const row = indexToChange % 3;
+                symbols[col][row] = 'BAR';
+            }
+            return symbols;
+        }
+        
+        generateLosingSymbols() {
+             return Array.from({ length: 3 }, () => Array.from({ length: 3 }, () => this.getRandomSymbol()));
+        }
+
+        getRandomSymbol(symbolSet = this.symbols) {
+            return symbolSet[Math.floor(Math.random() * symbolSet.length)];
+        }
+    }
+
+    window.onload = () => { new JugglerSlot(); };
+    </script>
+</body>
+</html>
+
